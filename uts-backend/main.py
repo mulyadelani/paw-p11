@@ -45,3 +45,26 @@ def tambah_project(p: ProjectIn, db: DB):
     db.commit()
     db.refresh(baru)
     return baru
+
+@app.put("/projects/{project_id}", response_model=ProjectOut)
+def ubah_project(project_id: int, p: ProjectIn, db: DB):
+    data = db.get(Project, project_id)
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Project ID {project_id} tidak ditemukan")
+    data.judul = p.judul
+    data.deskripsi = p.deskripsi
+    data.teknologi = p.teknologi
+    data.link_github = p.link_github
+    data.tahun = p.tahun
+    db.commit()
+    db.refresh(data)
+    return data
+
+
+@app.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+def hapus_project(project_id: int, db: DB):
+    data = db.get(Project, project_id)
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Project ID {project_id} tidak ditemukan")
+    db.delete(data)
+    db.commit()
