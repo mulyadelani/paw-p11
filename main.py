@@ -70,3 +70,11 @@ def ubah_matkul(kode: str, item: MatkulIn):
             data_matkul[idx] = diubah
             return diubah
     raise HTTPException(status_code=404, detail=f"Matkul {kode} tidak ditemukan")
+
+@app.delete("/matkul/{kode}", status_code=status.HTTP_204_NO_CONTENT)
+def hapus_matkul(kode: str):
+    for idx, m in enumerate(data_matkul):
+        if m["kode"] == kode:
+            data_matkul.pop(idx)
+            return
+    raise HTTPException(status_code=404, detail=f"Matkul {kode} tidak ditemukan")
