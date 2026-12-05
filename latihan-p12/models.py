@@ -9,3 +9,4 @@ class Matkul(Base):
     kode: Mapped[str] = mapped_column(String(12), unique=True)
     nama: Mapped[str]
     sks: Mapped[int]
+    deskripsi: Mapped[str | None] = mapped_column(String(255), nullable=True)
