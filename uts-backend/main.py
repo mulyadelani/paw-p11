@@ -87,29 +87,34 @@ class SaranIn(BaseModel):
     catatan: str = Field(min_length=15)
 
 class SaranOut(BaseModel):
-    kategori: Literal["Aplikasi Web", "Aplikasi Mobile", "Desain", "Data & AI", "Lainnya"]
+    kategori: Literal[
+        "Aplikasi Web",
+        "Aplikasi Mobile",
+        "Kecerdasan Buatan",
+        "Internet of Things",
+        "Sistem Informasi Geografis",
+    ]
     ringkasan: str = Field(min_length=10)
 
 SISTEM_SARAN = """Kamu asisten portofolio proyek mahasiswa informatika.
 Dari judul, teknologi, dan catatan proyek, balas HANYA JSON:
-{"kategori": salah satu dari "Aplikasi Web", "Aplikasi Mobile", "Desain", "Data & AI", "Lainnya",
+{"kategori": salah satu dari "Aplikasi Web", "Aplikasi Mobile", "Kecerdasan Buatan", "Internet of Things", "Sistem Informasi Geografis",
 "ringkasan": "1-2 kalimat deskripsi proyek yang rapi dan profesional"}.
 Jangan menambah fakta atau teknologi yang tidak disebut pengguna."""
-
 async def tanya_llm_saran(isi: str) -> str:
     if LLM_MODE == "tiruan":
-        await asyncio.sleep(3)  # jeda 3 detik untuk uji tombol Batal & galat
+        await asyncio.sleep(3)
         teks_kecil = isi.lower()
-        if any(k in teks_kecil for k in ["react", "fastapi", "html", "laravel", "web"]):
-            kat = "Aplikasi Web"
-        elif any(k in teks_kecil for k in ["flutter", "android", "mobile", "kotlin"]):
+        if any(k in teks_kecil for k in ["flutter", "android", "mobile", "kotlin"]):
             kat = "Aplikasi Mobile"
-        elif any(k in teks_kecil for k in ["figma", "ui", "ux", "desain"]):
-            kat = "Desain"
-        elif any(k in teks_kecil for k in ["ai", "machine learning", "python", "data"]):
-            kat = "Data & AI"
+        elif any(k in teks_kecil for k in ["ai", "ml", "machine learning", "llm", "python"]):
+            kat = "Kecerdasan Buatan"
+        elif any(k in teks_kecil for k in ["iot", "esp32", "arduino", "sensor"]):
+            kat = "Internet of Things"
+        elif any(k in teks_kecil for k in ["gis", "peta", "leaflet", "qgis", "spasial"]):
+            kat = "Sistem Informasi Geografis"
         else:
-            kat = "Lainnya"
+            kat = "Aplikasi Web"
         return json.dumps({
             "kategori": kat,
             "ringkasan": f"Proyek {kat.lower()} yang dikembangkan untuk menyelesaikan kebutuhan pengguna secara terstruktur berdasarkan catatan proyek."
