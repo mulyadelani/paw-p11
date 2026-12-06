@@ -1,3 +1,9 @@
+import asyncio
+import json
+import os
+from typing import Literal
+import httpx
+from pydantic import Field, ValidationError
 from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -68,3 +74,70 @@ def hapus_project(project_id: int, db: DB):
         raise HTTPException(status_code=404, detail=f"Project ID {project_id} tidak ditemukan")
     db.delete(data)
     db.commit()
+
+# --- Fitur AI Pertemuan 13: Saran Kategori & Ringkasan Proyek ---
+LLM_MODE = os.environ.get("LLM_MODE", "tiruan")
+LLM_BASE = os.environ.get("LLM_BASE_URL", "http://localhost:11434/v1")
+LLM_MODEL = os.environ.get("LLM_MODEL", "llama3.2")
+LLM_KEY = os.environ.get("LLM_API_KEY", "")
+
+class SaranIn(BaseModel):
+    judul: str = Field(min_length=3)
+    teknologi: str = ""
+    catatan: str = Field(min_length=15)
+
+class SaranOut(BaseModel):
+    kategori: Literal["Aplikasi Web", "Aplikasi Mobile", "Desain", "Data & AI", "Lainnya"]
+    ringkasan: str = Field(min_length=10)
+
+SISTEM_SARAN = """Kamu asisten portofolio proyek mahasiswa informatika.
+Dari judul, teknologi, dan catatan proyek, balas HANYA JSON:
+{"kategori": salah satu dari "Aplikasi Web", "Aplikasi Mobile", "Desain", "Data & AI", "Lainnya",
+"ringkasan": "1-2 kalimat deskripsi proyek yang rapi dan profesional"}.
+Jangan menambah fakta atau teknologi yang tidak disebut pengguna."""
+
+async def tanya_llm_saran(isi: str) -> str:
+    if LLM_MODE == "tiruan":
+        await asyncio.sleep(3)  # jeda 3 detik untuk uji tombol Batal & galat
+        teks_kecil = isi.lower()
+        if any(k in teks_kecil for k in ["react", "fastapi", "html", "laravel", "web"]):
+            kat = "Aplikasi Web"
+        elif any(k in teks_kecil for k in ["flutter", "android", "mobile", "kotlin"]):
+            kat = "Aplikasi Mobile"
+        elif any(k in teks_kecil for k in ["figma", "ui", "ux", "desain"]):
+            kat = "Desain"
+        elif any(k in teks_kecil for k in ["ai", "machine learning", "python", "data"]):
+            kat = "Data & AI"
+        else:
+            kat = "Lainnya"
+        return json.dumps({
+            "kategori": kat,
+            "ringkasan": f"Proyek {kat.lower()} yang dikembangkan untuk menyelesaikan kebutuhan pengguna secara terstruktur berdasarkan catatan proyek."
+        })
+
+    try:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(
+                f"{LLM_BASE}/chat/completions",
+                headers={"Authorization": f"Bearer {LLM_KEY}"},
+                json={
+                    "model": LLM_MODEL,
+                    "messages": [
+                        {"role": "system", "content": SISTEM_SARAN},
+                        {"role": "user", "content": isi},
+                    ],
+                },
+            )
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+    except httpx.HTTPError:
+        raise HTTPException(503, "Layanan AI sedang tidak dapat dihubungi")
+
+@app.post("/projects/saran", response_model=SaranOut)
+async def saran_proyek(m: SaranIn):
+    isi = f"Judul: {m.judul}\nTeknologi: {m.teknologi}\nCatatan: {m.catatan}"
+    jawaban = await tanya_llm_saran(isi)
+    try:
+        return SaranOut.model_validate_json(jawaban)
+    except ValidationError:
+        raise HTTPException(502, "Jawaban AI tidak sesuai format")
